@@ -44,8 +44,6 @@
       </Reference>
     </ItemGroup>
 
-    <!-- Runtime icon assets are loaded by path from the plugin folder
-         (Patches/ProgressManagerPatch.cs), so copy res\*.png next to the DLL on every build. -->
     <Target Name="CopyResAssets" AfterTargets="Build">
         <ItemGroup>
             <ResAssets Include="res\*.png" />

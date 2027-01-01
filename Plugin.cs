@@ -26,18 +26,17 @@ public class Plugin : BaseUnityPlugin
     public static ManualLogSource BepinLogger;
     public static ArchipelagoClient ArchipelagoClient;
 
-    // Dev hotkey to dump all blocks + recipes to JSON (for diffing against new game versions).
     public static ConfigEntry<KeyboardShortcut> DumpHotkey;
 
-    // Last successful connection, persisted so the connect form pre-fills on restart.
     public static ConfigEntry<string> LastUri;
     public static ConfigEntry<string> LastSlot;
 
-    // Persist the current connection details. Call once a connection succeeds. Setting a ConfigEntry
-    // value writes the config file automatically.
     public static void SaveLastConnection()
     {
-        if (LastUri == null) return;
+        if (LastUri == null)
+        {
+            return;
+        }
         LastUri.Value = ArchipelagoClient.ServerData.Uri ?? "";
         LastSlot.Value = ArchipelagoClient.ServerData.SlotName ?? "";
     }
@@ -48,8 +47,6 @@ public class Plugin : BaseUnityPlugin
     public static bool didInitIcons = false;
 
     public static ConcurrentQueue<ItemInfo> PendingItems = new();
-    // Items already reflected in the loaded save (history index < saved apIndex): re-applied to rebuild
-    // unlock state on load, but WITHOUT notifications (otherwise every prior unlock spams on load).
     public static ConcurrentQueue<ItemInfo> PendingSilentItems = new();
     public static List<ItemInfo> ReceivedItemHistory = new();
     public static ConcurrentQueue<SentItemInfo> PendingSentItems = new();
@@ -124,7 +121,6 @@ public class Plugin : BaseUnityPlugin
             new KeyboardShortcut(KeyCode.F8),
             "Press to dump all blocks and recipes to JSON (blocks_dump.json / recipes_dump.json) in the plugin folder. Useful for diffing against a new game version.");
 
-        // Remember the last successful connection so the connect form pre-fills it after a restart.
         LastUri = Config.Bind("Connection", "LastUri", ArchipelagoClient.ServerData.Uri,
             "Host:port of the last Archipelago server you connected to successfully.");
         LastSlot = Config.Bind("Connection", "LastSlot", ArchipelagoClient.ServerData.SlotName,
@@ -150,8 +146,6 @@ public class Plugin : BaseUnityPlugin
         }
     }
 
-    // Dumps every block and recipe the game has loaded. Requires the BlocksLibrary to exist,
-    // so a game/level must be loaded (it isn't present on the main menu).
     public static void DumpGameData()
     {
         if (Resources.FindObjectsOfTypeAll<BlocksLibrary>().Length == 0)

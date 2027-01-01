@@ -62,12 +62,12 @@ public class ArchipelagoClient
         switch (message)
         {
             case ItemSendLogMessage itemSendLogMessage:
-                // This message fires for every send between any two players in the multiworld. Only
-                // show a "you sent X" notification when WE are the sender (AddToPendingSentItems also
-                // filters out sends to ourselves).
                 if (itemSendLogMessage.IsSenderTheActivePlayer)
                 {
-                    Plugin.AddToPendingSentItems(itemSendLogMessage.Item, itemSendLogMessage.Receiver);
+                    PlayerInfo receiverSlot = itemSendLogMessage.Receiver;
+                    ItemInfo item = itemSendLogMessage.Item;
+
+                    Plugin.AddToPendingSentItems(item, receiverSlot);
                 }
                 break;
             default:

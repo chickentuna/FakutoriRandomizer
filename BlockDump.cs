@@ -18,18 +18,17 @@ public class BlockCollection
 public class BlockDump
 {
     public int id;
-    public string nameKey;          // localization key — stable identifier across game versions
-    public string blockName;        // display name
-    public string category;         // "Element" or "Machine"
-    public bool showInCompendium;   // true = this block is an AP check location
+    public string nameKey;
+    public string blockName;
+    public string category;
+    public bool showInCompendium;
     public bool unlockedByDefault;
     public string color;
     public string[] properties;
 
-    // Block challenge (each block has at most one). null type = no challenge.
-    public string challengeType;    // e.g. "MakeCopiesOfBlock", "BurnBlocks", "UseInCombiner"
-    public int challengeTotal;      // the N the challenge requires (GetTotal())
-    public string challengeStatus;  // only for ApplyStatusToBlocks: the status name
+    public string challengeType;
+    public int challengeTotal;
+    public string challengeStatus;
 }
 
 public class BlockDumper
@@ -76,10 +75,11 @@ public class BlockDumper
                     dump.challengeType = challenge.GetType().Name;
                     dump.challengeTotal = challenge.GetTotal();
 
-                    // ApplyStatusToBlocks carries a private BlockStatus Status field.
                     var statusField = AccessTools.Field(challenge.GetType(), "Status");
                     if (statusField?.GetValue(challenge) is BlockStatus status)
+                    {
                         dump.challengeStatus = status.statusName;
+                    }
                 }
 
                 return dump;
@@ -87,6 +87,7 @@ public class BlockDumper
 
         var collection = new BlockCollection { blocks = dumps };
         Plugin.BepinLogger.LogInfo($"{collection.blocks.Length} blocks dumped to {filePath}");
-        File.WriteAllText(filePath, JsonConvert.SerializeObject(collection, Formatting.Indented));
+        var json = JsonConvert.SerializeObject(collection, Formatting.Indented);
+        File.WriteAllText(filePath, json);
     }
 }

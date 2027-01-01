@@ -115,16 +115,12 @@ internal class ProgressManagerPatch
                 var BlockIdField = AccessTools.Field(typeof(BlockData), "BlockId");
                 BlockIdField.SetValue(blockData, Constants.MachinePlaceholderBlockId); // Setting this block id to 100 because zero is not allowed by archipelago
 
-                // ResetAllProgress() (in the Start we're post-fixing) already added this machine's
-                // progress entry under its old id 0. Re-key it to the new id, otherwise
-                // OnMachineBlockSpawned's raw blocksProgress[id] lookup throws KeyNotFoundException
-                // when the machine loads from a save (LoadBlocks runs before DeserializeProgress).
                 var blocksProgressField = AccessTools.Field(typeof(ProgressManager), "blocksProgress");
                 var blocksProgress = (SortedDictionary<int, BlockProgress>)blocksProgressField.GetValue(__instance);
-                if (blocksProgress.TryGetValue(0, out var bp) && !blocksProgress.ContainsKey(Constants.MachinePlaceholderBlockId))
+                if (blocksProgress.TryGetValue(0, out var blockProgress) && !blocksProgress.ContainsKey(Constants.MachinePlaceholderBlockId))
                 {
                     blocksProgress.Remove(0);
-                    blocksProgress[Constants.MachinePlaceholderBlockId] = bp;
+                    blocksProgress[Constants.MachinePlaceholderBlockId] = blockProgress;
                 }
             }
 
@@ -260,6 +256,7 @@ internal class ProgressManagerPatch
 
     static void InitShop()
     {
+        //Populate the shop
         ShopLocations.Clear();
         BlockUnlockCosts.Clear();
 
@@ -383,17 +380,21 @@ internal class ProgressManagerPatch
         }
 
         while (Plugin.PendingSentItems.TryDequeue(out SentItemInfo sentItemInfo))
+        {
             ProcessPendingSentItem(sentItemInfo);
+        }
 
-        // Silent items (already in the loaded save) rebuild unlock state without notifications.
         while (Plugin.PendingSilentItems.TryDequeue(out ItemInfo silentItem))
+        {
             ProcessPendingReceivedItem(silentItem, forceSilent: true);
+        }
 
         while (Plugin.PendingItems.TryDequeue(out ItemInfo itemInfo))
+        {
             ProcessPendingReceivedItem(itemInfo);
+        }
     }
 
-    // Show a notification on screen when this player's item reaches another player's world.
     static void ProcessPendingSentItem(SentItemInfo sentItemInfo)
     {
         int count = BlocksLibraryPatch.CustomBlockData.Count();
@@ -420,15 +421,14 @@ internal class ProgressManagerPatch
         NotificationsPatch.AllowQueueNotification = false;
     }
 
-    // Apply a single item received from the Archipelago server to the current game session.
-    // forceSilent is set when replaying items already reflected in the loaded save: rebuild unlock
-    // state without notifications, and never re-grant already-applied filler currency.
     static void ProcessPendingReceivedItem(ItemInfo itemInfo, bool forceSilent = false)
     {
         bool isFiller = itemInfo.ItemId >= Constants.Filler500GoldItemId;
 
         if (forceSilent && isFiller)
+        {
             return;
+        }
 
         bool unlockSilently = forceSilent || Plugin.UnlockedItemIds.Contains(itemInfo.ItemId);
         // If according to the save file, the item was already "discovered"
@@ -440,11 +440,15 @@ internal class ProgressManagerPatch
         if (blocksProgress.TryGetValue((int)itemInfo.ItemId, out var blockProgress))
         {
             if (blockProgress.isUnlocked)
+            {
                 unlockSilently = true;
+            }
         }
 
         if (!isFiller && !Plugin.UnlockedItemIds.Contains(itemInfo.ItemId))
+        {
             Plugin.UnlockedItemIds.Add(itemInfo.ItemId);
+        }
 
         if (isFiller)
         {
@@ -452,39 +456,45 @@ internal class ProgressManagerPatch
         }
         else if (ElementBlocksById.TryGetValue(itemInfo.ItemId, out BlockData blockData))
         {
+            // It's an element block.
             ApplyUnlock(blockData, itemInfo, unlockSilently);
         }
         else
         {
+            // It's a machine block.
             var lib = Resources.FindObjectsOfTypeAll<BlocksLibrary>()[0];
             var machineBlockData = lib.GetBlockDataById((int)itemInfo.ItemId);
             ApplyUnlock(machineBlockData, itemInfo, unlockSilently);
         }
     }
 
-    // Grant currency/resources for a filler item and show the received-item notification.
     static void ApplyFillerItem(ItemInfo itemInfo)
     {
         CurrencyManager currencyManager = AbstractSingleton<CurrencyManager>.Instance;
         Sprite sprite = null;
         if (itemInfo.ItemId == Constants.Filler500GoldItemId)
         {
+            // Gain 500 gold
             currencyManager.AddMoney(500);
             sprite = EditModeMenuPatch.MoneySprite;
         }
         else if (itemInfo.ItemId == Constants.Filler1000GoldItemId)
         {
+            // Gain 1000 gold
             currencyManager.AddMoney(1000);
             sprite = EditModeMenuPatch.MoneySprite;
         }
         else if (itemInfo.ItemId == Constants.Filler500ManaItemId)
         {
+            // Gain 500 mana
             currencyManager.AddMana(null, null, 500);
             sprite = EditModeMenuPatch.ManaSprite;
         }
         else if (itemInfo.ItemId == Constants.FillerFullStarpowerItemId)
         {
-            AbstractSingleton<StarShowerManager>.Instance.FillGauge();
+            // Gain full starpower
+            var StarShowerManager = AbstractSingleton<StarShowerManager>.Instance;
+            StarShowerManager.FillGauge();
             sprite = EditModeMenuPatch.StarPowerSprite;
         }
         else

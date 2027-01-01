@@ -27,30 +27,42 @@ class EditModeMenuPatch
         var currentLayerField = AccessTools.Field(typeof(EditModeMenu), "currentLayer");
         var currentLayer = (EditModeLayer)currentLayerField.GetValue(__instance);
         if (currentLayer != EditModeLayer.Machines)
+        {
             return;
+        }
 
+        // Game has just filled the menu with the standard icons.
         var menuItemsField = AccessTools.Field(typeof(EditModeMenu), "menuItems");
         var menuItems = (List<SelectMenuItem>)menuItemsField.GetValue(__instance);
         var lib = AbstractSingleton<BlocksManager>.Instance.blocksLibrary;
 
-        List<BlockData> unlockedMachines = lib.machineBlocks
-            .Where(bd => Plugin.UnlockedItemIds.Contains(bd.blockId))
-            .ToList();
+        List<BlockData> machinesToKeepBecauseUnlocked = lib.machineBlocks.Where(blockData =>
+            Plugin.UnlockedItemIds.Contains(blockData.blockId)
+        ).ToList();
         List<ItemInfo> toAddToShop = BuildShopItemList(lib);
 
-        // Remove everything past the first 3 entries (eraser/move/select stay)
-        for (int i = menuItems.Count - 1; i >= 3; i--)
+        // Remove everything from the shop
+        int indexAtWhichToClear = 3;
+        for (int i = menuItems.Count - 1; i >= indexAtWhichToClear; i--)
         {
             UnityEngine.Object.Destroy(menuItems[i].gameObject);
             menuItems.RemoveAt(i);
         }
 
         var AddItemMethod = AccessTools.Method(typeof(EditModeMenu), "AddItem",
-            new Type[] { typeof(Sprite), typeof(string), typeof(string), typeof(bool), typeof(SelectionTool), typeof(bool), typeof(int) }
+            new Type[] {
+                    typeof(Sprite),      // uiSprite
+                    typeof(string),      // name
+                    typeof(string),      // price
+                    typeof(bool),        // showShadow
+                    typeof(SelectionTool), // tool (base class of UnlockMachineBlockTool)
+                    typeof(bool),        // isLocked
+                    typeof(int)          // atIndex
+            }
         );
 
-        // Put already-unlocked machines back in (not locked)
-        foreach (BlockData blockData in unlockedMachines)
+        // Put unlocked machines back into the menu
+        foreach (BlockData blockData in machinesToKeepBecauseUnlocked)
         {
             AddItemMethod.Invoke(__instance, new object[] {
                 ProgressManagerPatch.BlockSprites[blockData.blockId],
@@ -63,7 +75,7 @@ class EditModeMenuPatch
             });
         }
 
-        // Add buyable shop items (shown as locked/purchasable)
+        // Put buyable things into the menu
         foreach (ItemInfo itemInfo in toAddToShop)
         {
             var (blockForSale, sprite) = CreateShopBlockData(itemInfo, lib);
@@ -82,7 +94,6 @@ class EditModeMenuPatch
         }
     }
 
-    // Determine which AP shop locations are still unchecked and should appear as buyable items.
     static List<ItemInfo> BuildShopItemList(BlocksLibrary lib)
     {
         var toAddToShop = new List<ItemInfo>();
@@ -93,20 +104,24 @@ class EditModeMenuPatch
             ItemInfo itemInfo = kv.Value;
 
             if (ArchipelagoClient.session.Locations.AllLocationsChecked.Contains(shoplocationId))
+            {
                 continue;
+            }
 
             if (itemInfo.Player.Name == ArchipelagoClient.ServerData.SlotName)
             {
-                // Filler items always go in the shop
+                // Handle items 100X (filler items)
                 if (itemInfo.ItemId >= Constants.Filler500GoldItemId)
                 {
                     toAddToShop.Add(itemInfo);
                     continue;
                 }
 
-                // Skip blocks already owned
+                // Skip the item if already owned
                 if (Plugin.UnlockedItemIds.Contains(itemInfo.ItemId))
+                {
                     continue;
+                }
 
                 BlockData blockForSale = lib.GetBlockDataById((int)itemInfo.ItemId);
                 var unlockCostField = AccessTools.Field(typeof(BlockData), "UnlockCost");
@@ -122,8 +137,6 @@ class EditModeMenuPatch
         return toAddToShop;
     }
 
-    // Build the BlockData and icon sprite for a single shop slot.
-    // Handles three cases: remote item (another player's world), filler item, or a local block.
     static (BlockData blockForSale, Sprite sprite) CreateShopBlockData(ItemInfo itemInfo, BlocksLibrary lib)
     {
         var BlockIdField = AccessTools.Field(typeof(BlockData), "BlockId");
@@ -132,7 +145,7 @@ class EditModeMenuPatch
 
         if (itemInfo.Player.Name != ArchipelagoClient.ServerData.SlotName)
         {
-            // Item belongs to another player's world — show with AP icon
+            // Remote item
             var block = ScriptableObject.CreateInstance<BlockData>();
             BlockIdField.SetValue(block, (int)itemInfo.ItemId);
             UnlockCostField.SetValue(block, ProgressManagerPatch.BlockUnlockCosts[itemInfo.LocationId]);
@@ -142,21 +155,35 @@ class EditModeMenuPatch
 
         if (itemInfo.ItemId >= Constants.Filler500GoldItemId)
         {
-            // Filler item — currency/resource reward
             var block = ScriptableObject.CreateInstance<BlockData>();
             BlockIdField.SetValue(block, (int)itemInfo.ItemId);
             UnlockCostField.SetValue(block, ProgressManagerPatch.BlockUnlockCosts[itemInfo.LocationId]);
 
             Sprite sprite = null;
-            if (itemInfo.ItemId == Constants.Filler500GoldItemId)      { NameKeyField.SetValue(block, "custom_500 gold");        sprite = MoneySprite; }
-            else if (itemInfo.ItemId == Constants.Filler1000GoldItemId) { NameKeyField.SetValue(block, "custom_1000 gold");       sprite = MoneySprite; }
-            else if (itemInfo.ItemId == Constants.Filler500ManaItemId)  { NameKeyField.SetValue(block, "custom_500 mana");        sprite = ManaSprite; }
-            else if (itemInfo.ItemId == Constants.FillerFullStarpowerItemId) { NameKeyField.SetValue(block, "custom_Full starpower"); sprite = StarPowerSprite; }
+            if (itemInfo.ItemId == Constants.Filler500GoldItemId)
+            {
+                NameKeyField.SetValue(block, "custom_500 gold");
+                sprite = MoneySprite;
+            }
+            else if (itemInfo.ItemId == Constants.Filler1000GoldItemId)
+            {
+                NameKeyField.SetValue(block, "custom_1000 gold");
+                sprite = MoneySprite;
+            }
+            else if (itemInfo.ItemId == Constants.Filler500ManaItemId)
+            {
+                NameKeyField.SetValue(block, "custom_500 mana");
+                sprite = ManaSprite;
+            }
+            else if (itemInfo.ItemId == Constants.FillerFullStarpowerItemId)
+            {
+                NameKeyField.SetValue(block, "custom_Full starpower");
+                sprite = StarPowerSprite;
+            }
 
             return (block, sprite);
         }
 
-        // Local block for this player's world
         var localBlock = lib.GetBlockDataById((int)itemInfo.ItemId);
         return (localBlock, ProgressManagerPatch.BlockSprites[localBlock.blockId]);
     }

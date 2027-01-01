@@ -85,6 +85,7 @@ public class RecipeDumper
 
         var collection = new RecipeCollection { recipes = dumps };
         Plugin.BepinLogger.LogInfo($"{collection.recipes.Length} recipes dumped to {filePath}");
-        File.WriteAllText(filePath, JsonConvert.SerializeObject(collection, Formatting.Indented));
+        var json = JsonConvert.SerializeObject(collection, Formatting.Indented);
+        File.WriteAllText(filePath, json);
     }
 }

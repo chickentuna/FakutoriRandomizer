@@ -21,9 +21,6 @@ class GameplayManagerPatch
         Plugin.didInitUnlocks = false;
         Plugin.didInitShop = false;
 
-        // apIndex (from the save's .apindex side file) = how many history items were already applied
-        // and saved. Items before it rebuild unlock state silently; items at/after it are new since the
-        // save and get their notifications.
         int apIndex = ArchipelagoClient.ServerData.Index;
 
         Plugin.BepinLogger.LogInfo($"Pushing history (apIndex {apIndex}):");
@@ -35,12 +32,14 @@ class GameplayManagerPatch
 
             if (alreadyApplied)
             {
-                // Filler currency is already in the save — don't re-grant. Unlocks are re-applied
-                // silently to rebuild UnlockedItemIds / recipes without spamming notifications.
                 if (isFiller)
+                {
                     Plugin.BepinLogger.LogInfo($"   filler {item.ItemName} (index {i} already applied)");
+                }
                 else
+                {
                     Plugin.PendingSilentItems.Enqueue(item);
+                }
             }
             else
             {
